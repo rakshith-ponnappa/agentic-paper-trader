@@ -16,6 +16,7 @@ from pathlib import Path
 
 from autotrader import RUNS_DIR
 from signals import majority
+from signals import missing_checks as gate_missing
 
 
 def reason_name(text: str) -> str:
@@ -27,18 +28,10 @@ def reason_name(text: str) -> str:
 
 
 def missing_checks(checks: dict) -> list[str]:
-    """Gate inputs that had no data. The gate lets a buy through when an input is missing."""
-    missing = []
-    if checks.get("factor_percentile") is None:
-        missing.append("factor score")
-    if checks.get("sentiment") is None:
-        missing.append("news sentiment")
-    if str(checks.get("earnings", "")).startswith("calendar unavailable") or checks.get("earnings") == "next earnings unknown":
-        missing.append("earnings date")
+    """Gate inputs that had no data in a saved run. Runs from before the gate failed closed let these buys through."""
     # The persona check is skipped on purpose once a free check has blocked the buy.
-    if "persona" not in checks and ("persona_error" in checks or not checks.get("blocked")):
-        missing.append("persona check")
-    return missing
+    persona_due = "persona" in checks or "persona_error" in checks or not checks.get("blocked")
+    return gate_missing(checks, persona_due)
 
 
 def summarise(records: list[dict]) -> dict:

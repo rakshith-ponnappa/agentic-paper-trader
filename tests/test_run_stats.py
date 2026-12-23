@@ -8,7 +8,7 @@ import json
 
 import run_stats
 
-FULL = {"factor_percentile": 0.8, "sentiment": 0.1, "earnings": "next earnings 2026-12-01", "persona": "buy",
+FULL = {"regime_ok": True, "factor_percentile": 0.8, "sentiment": 0.1, "earnings": "next earnings 2026-12-01", "persona": "buy",
         "blocked": []}
 RECORD = {
     "trade_date": "2026-11-12", "dry_run": False, "cash": 98765.43, "positions": {"AAPL": 4321.0},

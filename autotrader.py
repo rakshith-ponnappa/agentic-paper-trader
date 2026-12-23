@@ -381,13 +381,14 @@ def main() -> int:
             checks["sentiment"], checks["headlines"] = signals_mod.news_sentiment(s)
         except Exception as err:
             checks["sentiment_error"] = str(err)
-        if not signals_mod.buy_gate(checks):
+        persona_due = not signals_mod.buy_gate(checks)
+        if persona_due:
             try:
                 p = signals_mod.persona_verdict(s, {"factors": factors.get(s), "rating": rating})
                 checks["persona"], checks["persona_detail"] = p["verdict"], p
             except Exception as err:
                 checks["persona_error"] = str(err)
-        checks["blocked"] = signals_mod.buy_gate(checks)
+        checks["blocked"] = signals_mod.buy_gate(checks, persona_due)
         if checks["blocked"]:
             signals[s] = "Hold"  # keeps an existing position, opens nothing
         gate[s] = checks

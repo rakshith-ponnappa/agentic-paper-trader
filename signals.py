@@ -20,6 +20,7 @@ import yfinance as yf
 
 REGIME_TICKER = "SPY"
 EARNINGS_GUARD_DAYS = 4          # no new buys when earnings fall within this many calendar days
+PERSONA_VERDICTS = ("buy", "hold", "avoid")
 MIN_FACTOR_PERCENTILE = 0.5      # buys only from the top half of the watchlist
 MIN_SENTIMENT = -0.3             # FinBERT score in [-1, 1]; below this the news is clearly negative
 SCORECARD_MIN_N = 10             # a rating needs this many scored decisions before it changes sizing
@@ -37,7 +38,7 @@ def regime_ok() -> tuple[bool, str]:
 def earnings_soon(symbol: str, today: date) -> tuple[bool, str]:
     try:
         dates = (yf.Ticker(symbol).calendar or {}).get("Earnings Date") or []
-    except Exception as err:  # missing calendar must not block a decision
+    except Exception as err:  # not "soon", but missing_checks() still blocks a buy on it
         return False, f"calendar unavailable: {err}"
     upcoming = sorted(d for d in dates if d >= today)
     if upcoming and (upcoming[0] - today).days <= EARNINGS_GUARD_DAYS:
@@ -126,7 +127,8 @@ def persona_verdict(symbol: str, facts: dict) -> dict:
     ).choices[0].message.content or ""
     found = re.search(r"\{.*\}", reply, re.S)
     out = json.loads(found.group()) if found else {}
-    out.setdefault("verdict", "hold")
+    if out.get("verdict") not in PERSONA_VERDICTS:
+        raise ValueError(f"persona check gave no usable verdict: {reply[:120]!r}")
     return out
 
 
@@ -165,10 +167,27 @@ def majority(votes: list[str]) -> str:
     return RATING_ORDER[ranks[len(ranks) // 2]]
 
 
-def buy_gate(checks: dict) -> list[str]:
-    """Reasons a buy is blocked; empty means every check passed."""
+def missing_checks(checks: dict, persona_due: bool = False) -> list[str]:
+    """Gate inputs that had no data. persona_due is False until the persona check should have run."""
+    missing = []
+    if checks.get("regime_ok") is None:
+        missing.append("market regime")
+    if checks.get("factor_percentile") is None:
+        missing.append("factor score")
+    if checks.get("sentiment") is None:
+        missing.append("news sentiment")
+    earnings = str(checks.get("earnings") or "")
+    if not earnings or earnings.startswith("calendar unavailable") or earnings == "next earnings unknown":
+        missing.append("earnings date")
+    if persona_due and checks.get("persona") not in PERSONA_VERDICTS:
+        missing.append("persona check")
+    return missing
+
+
+def buy_gate(checks: dict, persona_due: bool = False) -> list[str]:
+    """Reasons a buy is blocked; empty means every check had data and passed."""
     blocked = []
-    if not checks.get("regime_ok", True):
+    if checks.get("regime_ok") is not None and not checks["regime_ok"]:
         blocked.append("market below 200d average")
     if checks.get("earnings_soon"):
         blocked.append("earnings within guard window")
@@ -180,4 +199,5 @@ def buy_gate(checks: dict) -> list[str]:
         blocked.append(f"news sentiment {sent:+.2f}")
     if checks.get("persona") == "avoid":
         blocked.append("persona check: avoid")
+    blocked.extend(f"no data: {name}" for name in missing_checks(checks, persona_due))
     return blocked
