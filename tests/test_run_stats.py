@@ -16,7 +16,7 @@ RECORD = {
     "gate": {
         "AAPL": FULL,
         "NVDA": {**FULL, "factor_percentile": 0.2, "blocked": ["factor score 20% < 50%"]},
-        "TSLA": {"factor_percentile": None, "sentiment_error": "x", "persona_error": "timeout",
+        "TSLA": {"regime_ok": True, "factor_percentile": None, "sentiment_error": "x", "persona_error": "timeout",
                  "earnings": "calendar unavailable: x", "blocked": []},
     },
     "orders": [{"symbol": "AAPL", "result": {"status": "accepted"}}, {"symbol": "V", "error": "rejected"}],
