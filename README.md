@@ -1,7 +1,7 @@
 # agentic-paper-trader
 
 [![CI](https://github.com/rakshith-ponnappa/agentic-paper-trader/actions/workflows/ci.yml/badge.svg)](https://github.com/rakshith-ponnappa/agentic-paper-trader/actions/workflows/ci.yml)
-![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12-3776AB?logo=python&logoColor=white)
+![Python](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-3776AB?logo=python&logoColor=white)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 A **guard-railed, multi-agent LLM paper trader**. Every trading day it screens a watchlist, asks the
