@@ -55,7 +55,7 @@ flowchart TD
 | Budget caps | `AUTOTRADER_BUDGET_USD` (default 1000), a maximum of 10% per ticker, a maximum of 25 orders per run. |
 | Drawdown brake | No new buys once unrealised loss passes 15% of the budget. |
 | Ensemble vote | Each ticker is analysed 3 times; a single hallucinated "Buy" can't trade. |
-| Deterministic gate | Market regime, earnings guard, factor rank and news sentiment must agree before a buy. |
+| Deterministic gate | Market regime, earnings guard, factor rank and news sentiment can each block a buy. A check with no data doesn't block; `run_stats.py` counts how often that happens. |
 | Bounded entries | Limit orders at the analysed close + 1%, which expire at the close. |
 | Idempotent orders | `client_order_id = ta-<date>-<symbol>-<side>`. On an HTTP 422 duplicate, the existing order is fetched instead of a second one being placed. |
 | One run per slot | A real run happens once per slot per day; reruns are dry. |
@@ -70,6 +70,7 @@ flowchart TD
 - **`gate_backtest.py`**: replays the point-in-time gates over past decisions to see whether they would have helped.
 - **`rescore.py`**: re-scores backtest decisions over several holding windows from prices only.
 - **`evaluate.py`**: walk-forward check of past Buy/Overweight decisions, net of trading costs (see [Evaluation](#evaluation)).
+- **`run_stats.py`**: counts from the run records: vote agreement, what the gate blocked, and buys that passed while a check had no data. It prints no tickers, positions or cash.
 - **`hedge.py`**: screens candidates that moved least with (or against) a portfolio.
 - **`advise.py`**: **advice-only** mode for your own holdings file; it never trades.
 - **`deploy/launchd/`**: example macOS schedules for three daily slots and the 15-minute monitor.
@@ -157,6 +158,7 @@ signals.py         regime, earnings, factors, FinBERT, persona check, scorecard,
 gate_backtest.py   point-in-time replay of the gates
 rescore.py         price-only re-scoring of backtest decisions
 evaluate.py        walk-forward check of decisions, net of costs
+run_stats.py       vote, gate and missing-data counts from runs/*.json
 hedge.py           low-correlation hedge screen
 advise.py          advice-only analysis of a holdings file
 scripts/           run.sh, monitor.sh, backtest.sh
@@ -181,7 +183,8 @@ tests/             offline pytest suite
 
 - [ ] Containerise and run on a schedule in the cloud (Cloud Run Jobs or a Kubernetes CronJob) instead of launchd
 - [ ] OpenTelemetry traces and cost per decision for every LLM call
-- [ ] Evaluation dashboard: vote agreement, gate hit rate, P&L attribution per gate
+- [x] Vote agreement and gate hit rate from the run records (`run_stats.py`)
+- [ ] P&L attribution per gate
 - [ ] Replace FinBERT with a hosted sentiment endpoint behind the same interface
 
 ## Acknowledgements
