@@ -69,6 +69,7 @@ flowchart TD
 - **`signals.py`**: the free checks (regime, earnings, factor scores, FinBERT), the LLM persona check, the scorecard and the gate logic.
 - **`gate_backtest.py`**: replays the point-in-time gates over past decisions to see whether they would have helped.
 - **`rescore.py`**: re-scores backtest decisions over several holding windows from prices only.
+- **`evaluate.py`**: walk-forward check of past Buy/Overweight decisions, net of trading costs (see [Evaluation](#evaluation)).
 - **`hedge.py`**: screens candidates that moved least with (or against) a portfolio.
 - **`advise.py`**: **advice-only** mode for your own holdings file; it never trades.
 - **`deploy/launchd/`**: example macOS schedules for three daily slots and the 15-minute monitor.
@@ -123,7 +124,29 @@ python -m pytest -q
 
 The unit tests are offline: Alpaca, yfinance and the LLM are mocked or never called. They cover
 order planning, budget caps, cooldowns, idempotent order retries, stop and take-profit decisions,
-voting and the buy gate.
+voting, the buy gate, cost and fold handling in the evaluation, and run statistics.
+
+## Evaluation
+
+```bash
+python evaluate.py path/to/trading_memory.md --window 10 --cost-bps 5 --model-cutoff YYYY-MM-DD
+```
+
+`evaluate.py` downloads prices, reads the TradingAgents decision log and places no orders. It guards
+against four common ways a backtest flatters itself:
+
+- **Costs.** `--cost-bps` is charged on entry and again on exit. The default of 5 is an assumption, not a
+  measurement, so try a few values.
+- **Look-ahead through the model.** An LLM may have seen what happened after an old decision. With
+  `--model-cutoff`, decisions up to that date are reported apart and kept out of the walk-forward. Take the
+  date from your model's documentation.
+- **Look-ahead through the scorecard.** Decisions are split into folds by time, and each fold is sized with
+  a scorecard built only from positions closed before the fold starts.
+- **Too much confidence.** The 90% interval resamples whole decision dates, because decisions made on one
+  day move together. Holding windows still overlap, so the real uncertainty is probably larger.
+
+It doesn't correct for the watchlist, which was picked by hand from companies that are large today, or for
+the limit-order fills, stops and take-profits of the live paper loop.
 
 ## Project layout
 
@@ -133,6 +156,7 @@ monitor.py         15-minute stop-loss / take-profit guard (no LLM)
 signals.py         regime, earnings, factors, FinBERT, persona check, scorecard, gate
 gate_backtest.py   point-in-time replay of the gates
 rescore.py         price-only re-scoring of backtest decisions
+evaluate.py        walk-forward check of decisions, net of costs
 hedge.py           low-correlation hedge screen
 advise.py          advice-only analysis of a holdings file
 scripts/           run.sh, monitor.sh, backtest.sh
@@ -150,7 +174,7 @@ tests/             offline pytest suite
   and unit-tested; the model never builds orders itself.
 - **No LLM in the risk path.** The stop-loss monitor depends only on prices, so a model outage
   can't stop it from protecting positions.
-- **Measure the guardrails.** `gate_backtest.py` and `rescore.py` exist to check whether each gate
+- **Measure the guardrails.** `gate_backtest.py`, `rescore.py` and `evaluate.py` exist to check whether each gate
   actually improves outcomes, rather than assuming it does.
 
 ## Roadmap
